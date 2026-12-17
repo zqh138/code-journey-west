@@ -1,0 +1,322 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  password     String
+  name         String
+  bio          String?      @default("")
+  aiUsage      Int          @default(0)
+  totalSolved  Int          @default(0)
+  easySolved   Int          @default(0)
+  mediumSolved Int          @default(0)
+  hardSolved   Int          @default(0)
+  practicePoints Int        @default(0)
+  dailyStreak  Int         @default(0)
+  lastDailyBonusDate String?
+  lastDailyCheckinDate String?
+  totalPoints    Int          @default(0)
+  badge          String       @default("bronze") // bronze/silver/gold/platinum/diamond
+  currentStreak  Int          @default(0)
+  longestStreak  Int          @default(0)
+  roadmaps     Roadmap[]
+  submissions  Submission[]
+  userProjects UserProject[]
+  posts        Post[]
+  comments     Comment[]
+  postLikes    PostLike[]
+  commentLikes CommentLike[]
+  userCareers  UserCareer[]
+  questionComments QuestionComment[]
+  achievements Achievement[]
+  checkIns     CheckIn[]
+  weeklyReports WeeklyReport[]
+  codeSnippets CodeSnippet[]
+  createdAt    DateTime     @default(now())
+}
+
+model Roadmap {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  nodes       Node[]
+  createdAt   DateTime @default(now())
+}
+
+model Node {
+  id          String     @id @default(cuid())
+  roadmapId   String
+  roadmap     Roadmap    @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  label       String
+  description String?
+  status      String     @default("pending") // pending | in_progress | done
+  positionX   Float
+  positionY   Float
+  resources   Resource[]
+}
+
+model Resource {
+  id     String @id @default(cuid())
+  nodeId String
+  node   Node   @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  title  String
+  url    String
+  type   String // video | article | book
+}
+
+model Question {
+  id          String       @id @default(cuid())
+  title       String
+  description String
+  language    String // javascript/python/java/go/cpp/css/html
+  difficulty  String // easy/medium/hard
+  type        String // choice/code/bug_find/read_code/fill_blank/design
+  options     String? // JSON字符串，选择题选项
+  answer      String
+  explanation String
+  extraMeta   String       @default("{}") // starRating,avgPassMinutes,tags,videoUrl
+  submissions Submission[]
+  comments    QuestionComment[]
+  createdAt   DateTime     @default(now())
+}
+
+model QuestionComment {
+  id         String   @id @default(cuid())
+  content    String
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@index([questionId, createdAt])
+}
+
+model Submission {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId     String
+  question       Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  isCorrect      Boolean
+  answer         String
+  language       String?
+  code           String?
+  runtime        Int?
+  isInWrongBook  Boolean   @default(false)
+  reviewCount    Int       @default(0)
+  lastReviewed   DateTime?
+  nextReviewDate DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId, questionId, createdAt])
+}
+
+model Project {
+  id            String        @id @default(cuid())
+  title         String
+  description   String
+  language      String // javascript/python/java/go/fullstack
+  difficulty    String // beginner/intermediate/advanced
+  estimatedDays Int
+  tags          String // JSON数组字符串
+  steps         String // JSON数组，项目步骤
+  githubUrl     String?
+  previewUrl    String?
+  coverEmoji    String // 用emoji作为封面图标
+  extraMeta     String        @default("{}") // 预览动效、雷达图、技术栈、结构图、代码片段、完成展示、徽章等
+  userProjects  UserProject[]
+}
+
+model UserProject {
+  id             String   @id @default(cuid())
+  userId         String
+  projectId      String
+  status         String   @default("not_started") // not_started/in_progress/done
+  completedSteps String   @default("[]") // JSON数组，保存已完成步骤下标
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+}
+
+model Post {
+  id        String      @id @default(cuid())
+  title     String
+  content   String
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String // question/share/discuss/bug
+  tags      String // JSON数组字符串
+  views     Int         @default(0)
+  isPinned  Boolean     @default(false)
+  comments  Comment[]
+  likes     PostLike[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([category, createdAt])
+}
+
+model Comment {
+  id        String        @id @default(cuid())
+  content   String
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    String
+  post      Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]     @relation("CommentReplies")
+  likes     CommentLike[]
+  createdAt DateTime      @default(now())
+
+  @@index([postId, createdAt])
+}
+
+model PostLike {
+  id     String @id @default(cuid())
+  userId String
+  postId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+}
+
+model CommentLike {
+  id        String  @id @default(cuid())
+  userId    String
+  commentId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment   Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, commentId])
+}
+
+model Career {
+  id           String       @id @default(cuid())
+  title        String
+  category     String // frontend/backend/ai/data/mobile/security/game/embedded/cloud/blockchain/fullstack/qa/product
+  languages    String // JSON数组
+  avgSalary    String // 平均薪资范围
+  demand       String // very_high/high/medium/low
+  description  String
+  skills       String // JSON数组
+  roadmapTopic String
+  /// JSON: salaryCurve, careerPath, companies, jdBullets, dayInLife, faq, similarCareer
+  detailMeta   String       @default("{}")
+  users        UserCareer[]
+}
+
+model Competition {
+  id            String         @id @default(cuid())
+  name          String
+  shortName     String
+  level         Int
+  goldValue     Int
+  category      String // algorithm/ai/design/security/innovation/web/embedded
+  organizer     String
+  frequency     String
+  description   String
+  requirements  String
+  awards        String
+  officialUrl   String
+  tips          String
+  /// JSON: timeline, processSteps, winningProjects, alumniTips, books, extraLinks
+  detailMeta    String         @default("{}")
+  questions     CompQuestion[]
+}
+
+model CompQuestion {
+  id            String      @id @default(cuid())
+  competitionId String
+  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  year          Int?
+  title         String
+  content       String
+  type          String // choice/coding/design
+  difficulty    String // easy/medium/hard
+  answer        String
+  explanation   String
+  tags          String // JSON数组
+
+  @@index([competitionId, year, difficulty])
+}
+
+model UserCareer {
+  id        String   @id @default(cuid())
+  userId    String
+  careerId  String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  career    Career   @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, careerId])
+}
+
+model Achievement {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // node_complete/quiz_correct/project_done/checkin/streak_7/streak_30/streak_100
+  points    Int
+  label     String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model CheckIn {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date   String // YYYY-MM-DD
+  points Int    @default(5)
+  streak Int    @default(1)
+
+  @@unique([userId, date])
+}
+
+model WeeklyReport {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekStart      String // YYYY-MM-DD (Monday)
+  nodesCompleted Int      @default(0)
+  quizCorrect    Int      @default(0)
+  projectsDone   Int      @default(0)
+  checkInDays    Int      @default(0)
+  pointsEarned   Int      @default(0)
+  studyMinutes   Int      @default(0)
+  highlights     String   @default("[]") // JSON
+  createdAt      DateTime @default(now())
+
+  @@unique([userId, weekStart])
+}
+
+model CodeSnippet {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  code        String
+  language    String
+  tags        String   @default("[]") // JSON
+  description String?
+  sourceType  String?  // guide/practice/project/manual
+  sourceId    String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
